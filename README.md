@@ -22,6 +22,8 @@ This is the `ref2va` counterpart to the
 Where those chain shots from a start frame, this one carries a person, a place or
 a voice from reference material you supply.
 
+Also on **[Civitai](https://civitai.com/models/2836967)**.
+
 ## What is here
 
 | file | |
