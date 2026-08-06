@@ -24,6 +24,19 @@ a voice from reference material you supply.
 
 Also on **[Civitai](https://civitai.com/models/2836967)**.
 
+## v1.1 — chained shots, one master, with audio
+
+By request: the Multishot release's chaining, driven by your references.
+`H3_HardMode_Chained.json` takes one script — one prompt per shot, `---`
+between them. Shot 1 renders in Hard Mode from your reference images (and
+optional voice clip); every later shot continues image-to-video from the
+previous shot's last frame, so the identity cast in shot 1 carries down the
+chain in pixels; the segments join in-graph into one master with audio.
+Your `<Picture N>` binding lines go in their own box and attach to shot 1
+automatically. Needs the
+[node pack](https://github.com/jlucasmcrell/ComfyUI-H3-Multishot) at
+**v1.5+**. At least 2 prompts; for a single shot use `H3_HardMode_R2V.json`.
+
 ## What is here
 
 | file | |

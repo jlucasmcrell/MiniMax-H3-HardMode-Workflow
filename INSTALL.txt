@@ -8,7 +8,11 @@ Up to 9 images, 3 videos, 3 soundtracks, 3 standalone audio clips.
 WHAT IS IN THIS ZIP
 -------------------
 
-  H3_HardMode_R2V.json          the reference-to-video graph
+  H3_HardMode_R2V.json          the reference-to-video graph (single shot)
+  H3_HardMode_Chained.json      NEW in 1.1 - one script, N chained shots,
+                                one master with audio: shot 1 renders from
+                                your references, every later shot continues
+                                from the previous shot's last frame
   workflows/                    the three multishot graphs, also in the
                                 MiniMax-H3 Multishot pack you may already have
                                 (relabelled here - every node is named)
@@ -21,8 +25,10 @@ WHAT IS IN THIS ZIP
 YOU NEED THREE THINGS BESIDES THIS ZIP
 --------------------------------------
 
-1. THE NODE PACK
+1. THE NODE PACK - v1.5 OR NEWER (the chained graph needs it)
    https://github.com/jlucasmcrell/ComfyUI-H3-Multishot
+   Already installed? Update it (Manager > Update, or git pull in the
+   pack folder), restart, hard-refresh.
    ComfyUI Manager > Install via Git URL, then restart, then hard-refresh the
    browser tab (the frontend caches node definitions - skip this and you get
    red nodes).
@@ -80,15 +86,36 @@ FIRST RENDER
 4. Queue. About 3 minutes for 124 frames at 864x480, 20 steps, on a 32 GB card.
 
 
+CHAINED RENDER (H3_HardMode_Chained.json)
+-----------------------------------------
+
+1. Load H3_HardMode_Chained.json.
+2. In "Script + bindings": one prompt per shot, --- on its own line between
+   shots (same format as the Multishot workflow). At least 2 prompts - for a
+   single shot use H3_HardMode_R2V.json.
+3. The bindings box holds your <Picture N> lines; they attach to SHOT 1 only,
+   because shot 1 is the one that sees the references. Later shots inherit
+   the identity through pixels - each one continues image-to-video from the
+   previous shot's last frame, and the segments join into one master with
+   audio automatically.
+4. Shot 1's length comes from the Duration node; later shots use the chained
+   sampler's frames_per_shot (243 = ~10 s each).
+5. End every shot's prompt mid-action. Seams read clean when there is motion
+   across them; a shot that ends frozen invites a visible hiccup.
+
+
 THINGS THAT WILL BITE YOU
 -------------------------
 
-REFERENCES AND KEYFRAMES CANNOT BE COMBINED. This is ComfyUI core behaviour, not
-a choice made here: model_base.py assigns cond_video_latents for references,
-discarding any keyframe latents while the keyframe layout rows survive. The
-sequence then desyncs and the sampler dies on a shape mismatch. There is no
-"reference images plus start frame" mode. Use H3_Keyframes.json when you need a
-specific opening or closing frame.
+REFERENCES + KEYFRAMES: FIXED IN PACK v1.5 (EXPERIMENTAL). ComfyUI core drops
+keyframe latents whenever references are present (an overwrite where an append
+belongs), which is why combining them used to crash on a shape mismatch. The
+pack now repairs that in-process, and the experimental H3 Keyframe Inject node
+can put a start frame onto reference conditioning. Measured honestly: the
+ref2va model follows the keyframe's subjects, staging and lighting exactly,
+but holds the frame match-cut tight, not pixel tight - treat it as a cut, not
+a seamless continuation. The chained workflow does NOT need any of this; its
+chaining runs on the fl2va model, which pins start frames hard.
 
 REFERENCE AUDIO MUST BE STEREO. The audio VAE encodes [B, 2, L] and the layout
 reserves exactly two channels. A mono clip produces half the rows it reserved
