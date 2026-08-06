@@ -1,0 +1,128 @@
+MiniMax-H3 Hard Mode - reference to video
+=========================================
+
+Identity from reference IMAGES, VIDEO and AUDIO instead of a start frame.
+Up to 9 images, 3 videos, 3 soundtracks, 3 standalone audio clips.
+
+
+WHAT IS IN THIS ZIP
+-------------------
+
+  H3_HardMode_R2V.json          the reference-to-video graph
+  workflows/                    the three multishot graphs, also in the
+                                MiniMax-H3 Multishot pack you may already have
+                                (relabelled here - every node is named)
+  reference_images/             three views of one synthetic subject, so the
+                                graph works the moment you load it
+  HARD_MODE_GUIDE.html          the full guide - open in any browser
+  INSTALL.txt                   this file
+
+
+YOU NEED THREE THINGS BESIDES THIS ZIP
+--------------------------------------
+
+1. THE NODE PACK
+   https://github.com/jlucasmcrell/ComfyUI-H3-Multishot
+   ComfyUI Manager > Install via Git URL, then restart, then hard-refresh the
+   browser tab (the frontend caches node definitions - skip this and you get
+   red nodes).
+
+   Then run the architecture patch, from the pack's folder:
+
+       python apply_gguf_arch_patch.py
+
+   and RESTART. Without it, loading an H3 GGUF fails with:
+
+       ValueError: Unexpected architecture type in GGUF file: 'minimax_h3'
+
+   ComfyUI-GGUF keeps a hardcoded list of architectures it recognises and
+   minimax_h3 is not in it. The patch adds one entry. It is idempotent and tells
+   you if it has already run.
+
+2. A ref2va DiT
+   https://huggingface.co/joeygambino/MiniMax-H3-curve-GGUF   (smaller, needs
+                                                               ComfyUI 0.30.0+)
+   https://huggingface.co/joeygambino/MiniMax-H3-GGUF          (original form)
+
+   The graph is set to MiniMax-H3-ref2va-curve-Q5_1.gguf. Put it in
+   ComfyUI/models/diffusion_models/. Subfolders work too - the loader scans
+   recursively - but then you must re-pick the file in the node, because a
+   saved workflow stores the exact relative path.
+
+   fl2va files will NOT work here. This mode needs ref2va.
+
+3. THE TEXT ENCODER AND VAEs
+   Encoder: https://huggingface.co/joeygambino/MiniMax-H3-encoder-GGUF
+            Take the mmproj sidecar with it and keep both filenames as
+            downloaded, in the same folder - pairing is by filename.
+   VAEs:    https://huggingface.co/Comfy-Org/MiniMax-H3
+
+   Load the encoder with the pack's H3ClipLoaderAny at type = minimax.
+   NOT with "CLIPLoader (GGUF)" - that node has no minimax type, falls back
+   silently, and dies deep inside a tokenizer with a confusing JSON error.
+
+
+FIRST RENDER
+------------
+
+1. Load H3_HardMode_R2V.json.
+2. The three Reference image nodes point at files from reference_images/.
+   Drop them into ComfyUI/input/ first, or swap in your own.
+3. Write a prompt that NAMES the references. This is the part that is not
+   guessable:
+
+       <Picture 1> is the man. He stands at a workbench in a garage.
+
+   The labels are 1-BASED, the input slots are 0-BASED, so ref_image_0 is
+   <Picture 1>. Ordering is fixed by the node no matter how you wire it: all
+   images, then videos, then standalone audios.
+
+4. Queue. About 3 minutes for 124 frames at 864x480, 20 steps, on a 32 GB card.
+
+
+THINGS THAT WILL BITE YOU
+-------------------------
+
+REFERENCES AND KEYFRAMES CANNOT BE COMBINED. This is ComfyUI core behaviour, not
+a choice made here: model_base.py assigns cond_video_latents for references,
+discarding any keyframe latents while the keyframe layout rows survive. The
+sequence then desyncs and the sampler dies on a shape mismatch. There is no
+"reference images plus start frame" mode. Use H3_Keyframes.json when you need a
+specific opening or closing frame.
+
+REFERENCE AUDIO MUST BE STEREO. The audio VAE encodes [B, 2, L] and the layout
+reserves exactly two channels. A mono clip produces half the rows it reserved
+and dies deep in the model with no useful error. The stereo-guard node handles
+this - keep it wired. The audio branch ships MUTED because there is no example
+clip; unmute both nodes to use it.
+
+A REFERENCE VIDEO WITH SOUND TAKES AN <Audio> ORDINAL BEFORE YOUR VOICE CLIPS.
+One ref video with sound plus one ref_audio_0 makes your voice clip <Audio 2>,
+not <Audio 1>. Get this wrong and the wrong voice binds, silently.
+
+LEAVE THE EVICTION NODE ON. It frees the ~16.5 GB text encoder before the DiT
+loads. Measured: 3.4 min with it against 4.5 min without, images only, with
+bit-identical output. With a reference video the gap is 6.5 min against a
+46-minute run that was killed. If you ever disable it use BYPASS, never MUTE -
+a muted node produces nothing and the graph stops validating.
+
+USE ref_image_size = match, NOT max. Measured on the same subject and seed: max
+costs 24% more time and rendered a facial scar as a vague smudge on the WRONG
+eyebrow, with less fine detail. Adding a THIRD reference image instead costs
+nothing measurable. Prefer more references over bigger ones.
+
+IF A RENDER CRAWLS, CHECK POWER DRAW, NOT UTILISATION. A card thrashing weights
+between system RAM and VRAM still reports ~98% utilisation while pulling a
+fraction of its rated watts. Sample for 20-30 seconds though: the encoder phase
+at the start of every render is legitimately quiet, around 100 W, and one
+unlucky reading there looks exactly like thrashing.
+
+
+LICENCE
+-------
+
+The workflows and node pack are MIT. The MiniMax-H3 weights are under MiniMax's
+own licence - see the model repositories.
+
+The reference images in reference_images/ are synthetic, generated for this
+release, and free to use.
